@@ -1,16 +1,14 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import L from "leaflet";
 import type { FeatureCollection, Feature } from "geojson";
-import { MapContainer, GeoJSON, CircleMarker, Tooltip, useMap } from "react-leaflet";
 import statesData from "./india-states.json";
 import type { College, CollegeType } from "./colleges-data";
 
 const STATES = statesData as unknown as FeatureCollection;
 
-// Whole India incl. Andaman & Nicobar, Lakshadweep, J&K and Ladakh
 const INDIA_BOUNDS: L.LatLngBoundsExpression = [
   [6, 68],
   [37.5, 97.5],
@@ -23,20 +21,6 @@ const MARKER_COLORS: Record<CollegeType, { fill: string; stroke: string }> = {
   state: { fill: "#FFFFFF", stroke: "#111111" },
   private: { fill: "#D9F99D", stroke: "#111111" },
 };
-
-function Fit({ state }: { state: string | null }) {
-  const map = useMap();
-  useEffect(() => {
-    map.invalidateSize();
-    let bounds: L.LatLngBoundsExpression = INDIA_BOUNDS;
-    if (state) {
-      const f = STATES.features.find((x) => x.properties?.st_nm === state);
-      if (f) bounds = L.geoJSON(f).getBounds();
-    }
-    map.fitBounds(bounds, { padding: [24, 24], maxZoom: 8, animate: true });
-  }, [map, state]);
-  return null;
-}
 
 interface Props {
   colleges: College[];
@@ -57,12 +41,24 @@ export default function IndiaMap({
   onOpen,
   onHover,
 }: Props) {
-  const clickable = mode === "state";
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const geoJsonRef = useRef<L.GeoJSON | null>(null);
+  const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const markersByIdRef = useRef<globalThis.Map<string, L.CircleMarker>>(
+    new globalThis.Map()
+  );
 
-  function styleFor(feature?: Feature) {
+  const callbacksRef = useRef({ onPickState, onOpen, onHover });
+  callbacksRef.current = { onPickState, onOpen, onHover };
+
+  const clickable = mode === "state";
+  const activeState = mode === "state" ? selectedState : null;
+
+  function styleFor(feature?: Feature): L.PathOptions {
     const name = feature?.properties?.st_nm as string | undefined;
-    const selected = !!selectedState && name === selectedState;
-    const dimmed = !!selectedState && !selected;
+    const selected = !!activeState && name === activeState;
+    const dimmed = !!activeState && !selected;
     return {
       color: selected ? "#111111" : "#C4C4CA",
       weight: selected ? 1.6 : 0.8,
@@ -72,14 +68,138 @@ export default function IndiaMap({
     };
   }
 
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || mapRef.current) return;
+
+    const map = L.map(el, {
+      scrollWheelZoom: false,
+      zoomSnap: 0.25,
+      minZoom: 3,
+      maxZoom: 10,
+      attributionControl: false,
+    });
+
+    map.fitBounds(INDIA_BOUNDS, { padding: [24, 24], maxZoom: 8, animate: false });
+
+    const markersLayer = L.layerGroup().addTo(map);
+    const markersById = markersByIdRef.current;
+
+    mapRef.current = map;
+    markersLayerRef.current = markersLayer;
+
+    return () => {
+      markersLayer.clearLayers();
+      markersById.clear();
+      geoJsonRef.current?.remove();
+      geoJsonRef.current = null;
+      map.remove();
+      mapRef.current = null;
+      markersLayerRef.current = null;
+
+      if ("_leaflet_id" in el) {
+        delete (el as HTMLDivElement & { _leaflet_id?: number })._leaflet_id;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    geoJsonRef.current?.remove();
+
+    const layer = L.geoJSON(STATES, {
+      style: (f) => styleFor(f),
+      onEachFeature: (feature, featureLayer) => {
+        const name = feature.properties?.st_nm as string | undefined;
+        if (!clickable || !name) return;
+
+        featureLayer.bindTooltip(name, { sticky: true });
+        featureLayer.on({
+          mouseover: (e) => {
+            if (name !== activeState) {
+              (e.target as L.Path).setStyle({ fillColor: "#ECFCCB" });
+            }
+          },
+          mouseout: (e) => {
+            (e.target as L.Path).setStyle(styleFor(feature));
+          },
+          click: () => {
+            callbacksRef.current.onPickState(name);
+          },
+        });
+      },
+    }).addTo(map);
+
+    geoJsonRef.current = layer;
+
+    const rafId = requestAnimationFrame(() => {
+      const currentMap = mapRef.current;
+      if (!currentMap || !currentMap.getContainer().isConnected) return;
+
+      let targetBounds: L.LatLngBoundsExpression = INDIA_BOUNDS;
+      if (activeState) {
+        const f = STATES.features.find((x) => x.properties?.st_nm === activeState);
+        if (f) {
+          const candidate = L.geoJSON(f).getBounds();
+          if (candidate.isValid()) targetBounds = candidate;
+        }
+      }
+
+      try {
+        currentMap.stop();
+        currentMap.invalidateSize({ animate: false });
+        currentMap.fitBounds(targetBounds, {
+          padding: [24, 24],
+          maxZoom: 8,
+          animate: false,
+        });
+      } catch {
+        // Ignore transient transitions during unmount
+      }
+    });
+
+    return () => cancelAnimationFrame(rafId);
+  }, [clickable, activeState]);
+
+  useEffect(() => {
+    const layerGroup = markersLayerRef.current;
+    if (!layerGroup) return;
+
+    layerGroup.clearLayers();
+    markersByIdRef.current.clear();
+
+    for (const c of colleges) {
+      const col = MARKER_COLORS[c.type];
+      const marker = L.circleMarker([c.latitude, c.longitude], {
+        radius: hoveredId === c.college_id ? 9 : 7,
+        className: `dot marker-${c.type}`,
+        fillColor: col.fill,
+        color: col.stroke,
+        weight: 1.5,
+        fillOpacity: 1,
+      });
+
+      marker.bindTooltip(`${c.short_name} · ${c.city}, ${c.state}`, {
+        direction: "top",
+        offset: [0, -6],
+      });
+
+      marker.on({
+        click: () => callbacksRef.current.onOpen(c),
+        mouseover: () => callbacksRef.current.onHover(c.college_id),
+        mouseout: () => callbacksRef.current.onHover(null),
+      });
+
+      marker.addTo(layerGroup);
+      markersByIdRef.current.set(c.college_id, marker);
+    }
+  }, [colleges, hoveredId]);
+
   return (
-    <MapContainer
-      bounds={INDIA_BOUNDS}
-      scrollWheelZoom={false}
-      zoomSnap={0.25}
-      minZoom={3}
-      maxZoom={10}
-      attributionControl={false}
+    <div
+      ref={containerRef}
       style={{
         width: "100%",
         height: "clamp(420px, 62vh, 640px)",
@@ -87,53 +207,6 @@ export default function IndiaMap({
         borderRadius: "inherit",
         zIndex: 0,
       }}
-    >
-      <Fit state={mode === "state" ? selectedState : null} />
-
-      <GeoJSON
-        key={`${mode}-${selectedState ?? "all"}`}
-        data={STATES}
-        style={(f) => styleFor(f)}
-        onEachFeature={(feature, layer) => {
-          if (!clickable) return;
-          const name = feature.properties?.st_nm as string;
-          layer.bindTooltip(name, { sticky: true });
-          layer.on({
-            mouseover: (e) => {
-              if (name !== selectedState) (e.target as L.Path).setStyle({ fillColor: "#ECFCCB" });
-            },
-            mouseout: (e) => (e.target as L.Path).setStyle(styleFor(feature)),
-            click: () => onPickState(name),
-          });
-        }}
-      />
-
-      {colleges.map((c) => {
-        const col = MARKER_COLORS[c.type];
-        return (
-          <CircleMarker
-            key={c.college_id}
-            center={[c.latitude, c.longitude]}
-            radius={hoveredId === c.college_id ? 9 : 7}
-            pathOptions={{
-              className: `dot marker-${c.type}`,
-              fillColor: col.fill,
-              color: col.stroke,
-              weight: 1.5,
-              fillOpacity: 1,
-            }}
-            eventHandlers={{
-              click: () => onOpen(c),
-              mouseover: () => onHover(c.college_id),
-              mouseout: () => onHover(null),
-            }}
-          >
-            <Tooltip direction="top" offset={[0, -6]}>
-              {c.short_name} · {c.city}, {c.state}
-            </Tooltip>
-          </CircleMarker>
-        );
-      })}
-    </MapContainer>
+    />
   );
 }

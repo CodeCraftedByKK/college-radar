@@ -172,9 +172,9 @@ export default function Home() {
           </div>
 
           <div className="nav-actions">
-            <Link href="/signin" className="btn btn-outline">Sign in</Link>
-            <Link href="/signup" className="btn btn-dark">Sign up</Link>
-          </div>
+  <Link href="/login" className="btn btn-outline">Sign in</Link>
+  <Link href="/signup" className="btn btn-dark">Sign up</Link>
+</div>
 
           <button
             className="hamburger"

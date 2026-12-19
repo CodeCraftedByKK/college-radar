@@ -23,7 +23,7 @@ export default function SignupPage() {
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=/predict`,
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=/`,
       },
     })
 

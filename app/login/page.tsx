@@ -1,17 +1,26 @@
 'use client'
 
-import { useState, FormEvent } from 'react'
+import { useState, FormEvent, Suspense } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import styles from '../auth/auth.module.css'
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+
+  function getSafeNextPath(): string {
+    const rawNext = searchParams.get('next')
+    if (!rawNext || !rawNext.startsWith('/') || rawNext.startsWith('//')) {
+      return '/'
+    }
+    return rawNext
+  }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -24,14 +33,14 @@ export default function LoginPage() {
       password,
     })
 
-    setLoading(false)
-
     if (signInError) {
+      setLoading(false)
       setError(signInError.message)
       return
     }
 
-    router.push('/predict')
+    const destination = getSafeNextPath()
+    router.replace(destination)
     router.refresh()
   }
 
@@ -91,5 +100,13 @@ export default function LoginPage() {
         </p>
       </div>
     </main>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   )
 }
