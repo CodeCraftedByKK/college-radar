@@ -1,36 +1,61 @@
 // app/predict/config.ts
-// To add a new exam later: add an entry to EXAMS and provide its cutoff rows.
+// To switch on a counselling later: add its cutoff rows, then give it a `data` block.
 
 import type { Category, ExamId, Gender, InstituteType } from "./types";
 
-export interface ExamConfig {
-  id: ExamId;
+export interface CounsellingConfig {
+  id: string;
   label: string;
-  counselling: string;
-  /** Institute types shown as result filters for this exam */
-  instituteTypes: InstituteType[];
-  /** Does home state matter for this exam's seats? */
-  usesHomeState: boolean;
-  enabled: boolean;
+  /** Present only when cutoff data exists. Without it, the option shows "Coming soon". */
+  data?: {
+    exam: ExamId;
+    /** Institute types shown as result filters */
+    instituteTypes: InstituteType[];
+    /** Does home state matter for these seats? */
+    usesHomeState: boolean;
+  };
+}
+
+export interface ExamConfig {
+  id: string;
+  label: string;
+  counsellings: CounsellingConfig[];
 }
 
 export const EXAMS: ExamConfig[] = [
   {
     id: "jee-main",
     label: "JEE Main",
-    counselling: "JoSAA",
-    instituteTypes: ["NIT", "IIIT", "GFTI"],
-    usesHomeState: true,
-    enabled: true,
+    counsellings: [
+      {
+        id: "josaa",
+        label: "JoSAA",
+        data: { exam: "jee-main", instituteTypes: ["NIT", "IIIT", "GFTI"], usesHomeState: true },
+      },
+      { id: "csab", label: "CSAB" },
+      { id: "uptac", label: "UPTAC (AKTU)" },
+      { id: "ugeac", label: "UGEAC (Bihar)" },
+      { id: "jac-delhi", label: "JAC Delhi" },
+      { id: "reap", label: "REAP (Rajasthan)" },
+      { id: "mp-dte", label: "MP DTE" },
+    ],
   },
   {
     id: "jee-advanced",
     label: "JEE Advanced",
-    counselling: "JoSAA",
-    instituteTypes: ["IIT"],
-    usesHomeState: false,
-    enabled: true,
+    counsellings: [
+      {
+        id: "josaa",
+        label: "JoSAA",
+        data: { exam: "jee-advanced", instituteTypes: ["IIT"], usesHomeState: false },
+      },
+    ],
   },
+  { id: "mht-cet", label: "MHT CET", counsellings: [{ id: "mh-cap", label: "Maharashtra CAP" }] },
+  { id: "kcet", label: "KCET", counsellings: [{ id: "kea", label: "KEA" }] },
+  { id: "comedk", label: "COMEDK", counsellings: [{ id: "comedk", label: "COMEDK" }] },
+  { id: "viteee", label: "VITEEE", counsellings: [{ id: "vit", label: "VIT counselling" }] },
+  { id: "wbjee", label: "WBJEE", counsellings: [{ id: "wbjee", label: "WBJEE counselling" }] },
 ];
 
 export const CATEGORIES: Category[] = ["OPEN", "GEN-EWS", "OBC-NCL", "SC", "ST"];

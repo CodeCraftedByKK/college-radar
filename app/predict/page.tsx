@@ -6,14 +6,15 @@ import styles from "./predict.module.css";
 import { CATEGORIES, EXAMS, GENDERS, INDIAN_STATES, rankLabel } from "./config";
 import { getCutoffs, USING_SAMPLE_DATA } from "./cutoffs";
 import { availableYearsAndRounds, predict } from "./predict-logic";
-import type { Category, Chance, ExamId, Gender, InstituteType, PredictInput } from "./types";
+import type { Category, Chance, Gender, InstituteType, PredictInput } from "./types";
 
 const ALL_CUTOFFS = getCutoffs();
 const CHANCES: Chance[] = ["Safe", "Target", "Reach"];
 
 export default function PredictPage() {
   // ---- form state ----
-  const [examId, setExamId] = useState<ExamId>("jee-main");
+  const [examKey, setExamKey] = useState(EXAMS[0].id);
+  const [counsellingId, setCounsellingId] = useState(EXAMS[0].counsellings[0].id);
   const [category, setCategory] = useState<Category>("OPEN");
   const [gender, setGender] = useState<Gender>("Gender-Neutral");
   const [pwd, setPwd] = useState(false);
@@ -30,25 +31,39 @@ export default function PredictPage() {
   const [branchFilter, setBranchFilter] = useState("");
   const [stateFilter, setStateFilter] = useState("");
 
-  const exam = EXAMS.find((e) => e.id === examId)!;
+  const exam = EXAMS.find((e) => e.id === examKey)!;
+  const counselling = exam.counsellings.find((c) => c.id === counsellingId)!;
+  const data = counselling.data;
+  const examId = data?.exam ?? "jee-main";
   const { years, rounds } = useMemo(() => availableYearsAndRounds(ALL_CUTOFFS, examId), [examId]);
-  const activeYear = year && years.includes(year) ? year : years[0];
+  const activeYear = !data ? undefined : year && years.includes(year) ? year : years[0];
   const roundOptions = activeYear ? rounds(activeYear) : [];
   const activeRound = round && roundOptions.includes(round) ? round : roundOptions[roundOptions.length - 1];
 
-  function onExamChange(id: ExamId) {
-    setExamId(id);
+  function resetQuery() {
     setYear(null);
     setRound(null);
     setSubmitted(null);
     setError("");
   }
 
+  function onExamChange(id: string) {
+    setExamKey(id);
+    setCounsellingId(EXAMS.find((e) => e.id === id)!.counsellings[0].id);
+    resetQuery();
+  }
+
+  function onCounsellingChange(id: string) {
+    setCounsellingId(id);
+    resetQuery();
+  }
+
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!data) return;
     const rank = Number(rankText);
     if (!Number.isInteger(rank) || rank < 1) return setError("Enter a valid rank (a whole number, 1 or more).");
-    if (exam.usesHomeState && !homeState) return setError("Select your home state.");
+    if (data.usesHomeState && !homeState) return setError("Select your home state.");
     if (!activeYear || !activeRound) return setError("No cutoff data is available for this exam yet.");
     setError("");
     setTypeFilter([]);
@@ -61,7 +76,7 @@ export default function PredictPage() {
       category,
       gender,
       pwd,
-      homeState: exam.usesHomeState ? homeState : null,
+      homeState: data.usesHomeState ? homeState : null,
       year: activeYear,
       round: activeRound,
     });
@@ -98,91 +113,81 @@ export default function PredictPage() {
       <div className={styles.layout}>
         {/* ---------------- FORM ---------------- */}
         <form className={styles.card} onSubmit={onSubmit}>
-          <div className={styles.field}>
+          <label className={styles.field}>
             <span className={styles.label}>Exam</span>
-            <div className={styles.segment}>
+            <select value={examKey} onChange={(e) => onExamChange(e.target.value)}>
               {EXAMS.map((ex) => (
-                <button
-                  type="button"
-                  key={ex.id}
-                  disabled={!ex.enabled}
-                  className={ex.id === examId ? styles.segActive : styles.seg}
-                  onClick={() => onExamChange(ex.id)}
-                >
-                  {ex.label}
-                </button>
-              ))}
-            </div>
-            <span className={styles.hint}>Counselling: {exam.counselling}</span>
-          </div>
-
-          <label className={styles.field}>
-            <span className={styles.label}>Category</span>
-            <select value={category} onChange={(e) => setCategory(e.target.value as Category)}>
-              {CATEGORIES.map((c) => (
-                <option key={c}>{c}</option>
+                <option key={ex.id} value={ex.id}>{ex.label}</option>
               ))}
             </select>
           </label>
 
           <label className={styles.field}>
-            <span className={styles.label}>{rankLabel(category)}</span>
-            <input
-              inputMode="numeric"
-              placeholder="e.g. 12500"
-              value={rankText}
-              onChange={(e) => setRankText(e.target.value.replace(/\D/g, ""))}
-            />
-          </label>
-
-          <label className={styles.field}>
-            <span className={styles.label}>Gender</span>
-            <select value={gender} onChange={(e) => setGender(e.target.value as Gender)}>
-              {GENDERS.map((g) => (
-                <option key={g}>{g}</option>
+            <span className={styles.label}>Counselling</span>
+            <select value={counsellingId} onChange={(e) => onCounsellingChange(e.target.value)}>
+              {exam.counsellings.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.data ? c.label : `${c.label} (Coming soon)`}
+                </option>
               ))}
             </select>
           </label>
 
-          {exam.usesHomeState && (
+          {data ? (
+            <>
             <label className={styles.field}>
-              <span className={styles.label}>Home state</span>
-              <select value={homeState} onChange={(e) => setHomeState(e.target.value)}>
-                <option value="">Select state</option>
-                {INDIAN_STATES.map((s) => (
-                  <option key={s}>{s}</option>
+              <span className={styles.label}>Category</span>
+              <select value={category} onChange={(e) => setCategory(e.target.value as Category)}>
+                {CATEGORIES.map((c) => (
+                  <option key={c}>{c}</option>
                 ))}
               </select>
             </label>
+
+            <label className={styles.field}>
+              <span className={styles.label}>{rankLabel(category)}</span>
+              <input
+                inputMode="numeric"
+                placeholder="e.g. 12500"
+                value={rankText}
+                onChange={(e) => setRankText(e.target.value.replace(/\D/g, ""))}
+              />
+            </label>
+
+            <label className={styles.field}>
+              <span className={styles.label}>Gender</span>
+              <select value={gender} onChange={(e) => setGender(e.target.value as Gender)}>
+                {GENDERS.map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>
+            </label>
+
+            {data?.usesHomeState && (
+              <label className={styles.field}>
+                <span className={styles.label}>Home state</span>
+                <select value={homeState} onChange={(e) => setHomeState(e.target.value)}>
+                  <option value="">Select state</option>
+                  {INDIAN_STATES.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <label className={styles.check}>
+              <input type="checkbox" checked={pwd} onChange={(e) => setPwd(e.target.checked)} />
+              I am a PwD candidate
+            </label>
+
+            </>
+          ) : (
+            <p className={styles.hint}>Cutoffs for {counselling.label} are coming soon.</p>
           )}
 
-          <label className={styles.check}>
-            <input type="checkbox" checked={pwd} onChange={(e) => setPwd(e.target.checked)} />
-            I am a PwD candidate
-          </label>
-
-          <div className={styles.twoCol}>
-            <label className={styles.field}>
-              <span className={styles.label}>Year</span>
-              <select value={activeYear ?? ""} onChange={(e) => { setYear(Number(e.target.value)); setRound(null); }}>
-                {years.map((y) => (
-                  <option key={y}>{y}</option>
-                ))}
-              </select>
-            </label>
-            <label className={styles.field}>
-              <span className={styles.label}>Round</span>
-              <select value={activeRound ?? ""} onChange={(e) => setRound(Number(e.target.value))}>
-                {roundOptions.map((r) => (
-                  <option key={r}>{r}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-
           {error && <p className={styles.error}>{error}</p>}
-          <button type="submit" className={styles.primary}>
-            Predict my college
+          <button type="submit" className={styles.primary} disabled={!data}>
+            {data ? "Predict my college" : "Coming soon"}
           </button>
         </form>
 
@@ -194,7 +199,7 @@ export default function PredictPage() {
             <>
               <div className={styles.filters}>
                 <div className={styles.chips}>
-                  {exam.instituteTypes.map((t) => (
+                  {data?.instituteTypes.map((t) => (
                     <button
                       key={t}
                       type="button"

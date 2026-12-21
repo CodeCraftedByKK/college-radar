@@ -9,6 +9,8 @@ import {
   type College,
   type CollegeType,
 } from "./colleges-data";
+import Header from "./components/header";
+import Footer from "./components/footer";
 
 // Leaflet needs the browser, so the map loads on the client only
 const IndiaMap = dynamic(() => import("./IndiaMap"), {
@@ -29,18 +31,6 @@ function syncUrl(mode: Mode, state: string | null, type: TypeFilter) {
   window.history.replaceState(null, "", `${window.location.pathname}?${p.toString()}#map`);
 }
 
-function LogoMark() {
-  return (
-    <span className="logo-mark" aria-hidden="true">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="9" stroke="#FFFFFF" strokeOpacity="0.35" strokeWidth="1.8" />
-        <circle cx="12" cy="12" r="5" stroke="#FFFFFF" strokeOpacity="0.7" strokeWidth="1.8" />
-        <circle cx="12" cy="12" r="2.6" fill="#A3E635" />
-      </svg>
-    </span>
-  );
-}
-
 function Arrow() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -57,9 +47,6 @@ export default function Home() {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [drawerCollege, setDrawerCollege] = useState<College | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-
   const closeRef = useRef<HTMLButtonElement>(null);
 
   // Read initial state from the URL
@@ -72,20 +59,10 @@ export default function Home() {
     if (t && TYPE_ORDER.includes(t)) setSelectedType(t);
   }, []);
 
-  // Navbar shadow on scroll
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 10);
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  // Escape closes drawer and menu
+  // Escape closes drawer
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setDrawerOpen(false);
-        setMenuOpen(false);
-      }
+      if (e.key === "Escape") setDrawerOpen(false);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -145,85 +122,24 @@ export default function Home() {
     ? "36 states and UTs"
     : `${filtered.length} ${filtered.length === 1 ? "college" : "colleges"}`;
 
-  const navLinks = (
-    <>
-      <Link href="/predict">Predict</Link>
-      <a href="#map">Colleges</a>
-      <a href="#map">Map</a>
-      <a href="#how-it-works">Cutoffs</a>
-      <a href="#trust">Exams</a>
-      <a href="#how-it-works">Resources</a>
-    </>
-  );
-
   return (
     <>
-      {/* Header / Navbar */}
-      <header className={`site-header ${scrolled ? "scrolled" : ""}`} id="siteHeader">
-        <div className="container nav-inner">
-          <div className="nav-left">
-            <a href="#" className="logo" aria-label="College Radar Home">
-              <LogoMark />
-              <span>College Radar</span>
-            </a>
-            <nav className="nav-links" aria-label="Primary navigation">
-              {navLinks}
-            </nav>
-          </div>
-
-          <div className="nav-actions">
-  <Link href="/login" className="btn btn-outline">Sign in</Link>
-  <Link href="/signup" className="btn btn-dark">Sign up</Link>
-</div>
-
-          <button
-            className="hamburger"
-            id="hamburgerBtn"
-            aria-label="Open navigation menu"
-            aria-expanded={menuOpen}
-            aria-controls="mobileMenu"
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" strokeWidth="2" strokeLinecap="round">
-              <line x1="4" y1="7" x2="20" y2="7" />
-              <line x1="4" y1="12" x2="20" y2="12" />
-              <line x1="4" y1="17" x2="20" y2="17" />
-            </svg>
-          </button>
-        </div>
-      </header>
-
-      {/* Mobile menu */}
-      <div
-        className={`mobile-menu ${menuOpen ? "open" : ""}`}
-        id="mobileMenu"
-        role="dialog"
-        aria-modal="false"
-        aria-label="Mobile navigation"
-        onClick={() => setMenuOpen(false)}
-      >
-        <nav className="mobile-nav-links">{navLinks}</nav>
-        <div className="mobile-nav-actions">
-          <Link href="/signin" className="btn btn-outline">Sign in</Link>
-          <Link href="/signup" className="btn btn-dark">Sign up</Link>
-        </div>
-      </div>
+      <Header />
 
       <main>
         {/* Hero */}
         <section className="hero">
           <div className="container hero-grid">
             <div className="hero-left">
-              <span className="eyebrow-pill">
+              {/* <span className="eyebrow-pill">
                 <span className="eyebrow-dot" aria-hidden="true"></span>
                 Built for JEE 2027 aspirants
-              </span>
+              </span> */}
 
               <h1>Find the right college for your exact rank.</h1>
 
               <p className="subtitle">
-                See real JoSAA opening and closing ranks, filter by category, gender, quota and home state, and explore every Indian engineering college on one interactive map.
-              </p>
+Got your rank? Find out where it can take you. Compare cutoffs from JEE, VITEEE, MHT CET, COMEDK, KCET and more, and explore engineering colleges across India on one map.              </p>
 
               <div className="hero-cta-row">
                 <Link href="/predict" className="btn btn-dark btn-lg">
@@ -238,19 +154,20 @@ export default function Home() {
                   <span className="punchline-icon" aria-hidden="true">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
                   </span>
-                  Real JoSAA cutoffs, not guesses
+                  Based on actual cutoffs from past counselling
+
                 </div>
                 <div className="punchline-item">
                   <span className="punchline-icon" aria-hidden="true">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="10" r="3" /><path d="M12 2a8 8 0 0 0-8 8c0 5.4 8 12 8 12s8-6.6 8-12a8 8 0 0 0-8-8z" /></svg>
                   </span>
-                  Every IIT, NIT, IIIT and more, on one map
+                  IITs, NITs, state and private colleges, all on one map
                 </div>
                 <div className="punchline-item">
                   <span className="punchline-icon" aria-hidden="true">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 20V10" /><path d="M18 20V4" /><path d="M6 20v-4" /></svg>
                   </span>
-                  Know your Safe, Target and Reach colleges
+                  Find out which colleges you can realistically get
                 </div>
               </div>
 
@@ -259,6 +176,10 @@ export default function Home() {
                 <div className="trust-badges">
                   <span className="trust-badge">JEE Main</span>
                   <span className="trust-badge">JEE Advanced</span>
+                  <span className="trust-badge">MHT CET</span>
+                  <span className="trust-badge">COMEDK</span>
+                  <span className="trust-badge">KCET</span>
+                  <span className="trust-badge">State Counselling</span>
                 </div>
               </div>
             </div>
@@ -286,7 +207,7 @@ export default function Home() {
 
               <div className="bento-card bento-stat-card">
                 <div>
-                  <div className="stat-number">500+</div>
+                  <div className="stat-number">650+</div>
                   <p className="stat-desc">engineering colleges tracked across India</p>
                 </div>
                 <div className="progress-track" aria-hidden="true">
@@ -428,26 +349,26 @@ export default function Home() {
           <div className="container">
             <div className="section-header">
               <h2 id="howHeading">How College Radar works</h2>
-              <p className="subtitle">Three quick steps from your JEE rank to a realistic counselling list.</p>
+              <p className="subtitle">Three simple steps from your exam result to a college list you can actually use.</p>
             </div>
 
             <div className="steps-grid">
               <article className="step-card">
                 <span className="step-num">1</span>
                 <h3>Enter your rank and category</h3>
-                <p>Add your JEE Main or JEE Advanced rank along with category, gender, quota, and home state.</p>
+                <p>Choose your exam, add your rank, percentile or score, then your category and home state.</p>
               </article>
 
               <article className="step-card">
                 <span className="step-num">2</span>
-                <h3>We match with real JoSAA cutoffs</h3>
-                <p>Your profile is compared against historical opening and closing ranks across institutes and branches.</p>
+                <h3>We check past cutoffs</h3>
+                <p>Your result is compared with previous years' counselling cutoffs for different colleges and branches.</p>
               </article>
 
               <article className="step-card dark">
                 <span className="step-num">3</span>
                 <h3>See Safe, Target and Reach colleges</h3>
-                <p>Prioritize your choices with clear probability tiers and explore every campus right on the India map.</p>
+                <p>Know where your chances are strong, fair or tough, and find each college on the India maps.</p>
                 <div className="badge-row">
                   <span className="badge badge-safe">Safe</span>
                   <span className="badge badge-target" style={{ border: "1px solid #3F3F46" }}>Target</span>
@@ -475,29 +396,7 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="site-footer">
-        <div className="container">
-          <div className="footer-top">
-            <a href="#" className="logo">
-              <LogoMark />
-              <span>College Radar</span>
-            </a>
-            <div className="footer-links">
-              <a href="#how-it-works">About</a>
-              <a href="#privacy">Privacy</a>
-              <a href="#contact">Contact</a>
-            </div>
-          </div>
-
-          <div className="footer-bottom">
-            <p className="footer-disclaimer">
-              Predictions are based on previous years&apos; JoSAA data and are not a guarantee of admission. Always verify with official sources.
-            </p>
-            <span>© 2026 College Radar</span>
-          </div>
-        </div>
-      </footer>
+      <Footer />
 
       {/* College info drawer */}
       <div className={`drawer-backdrop ${drawerOpen ? "open" : ""}`} onClick={() => setDrawerOpen(false)}></div>

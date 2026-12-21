@@ -1339,3 +1339,12 @@ h3 {
     scroll-behavior: auto !important;
   }
 }
+
+.nav-links a.active,
+.mobile-nav-links a.active {
+  color: #0d0e10;
+  text-decoration: underline;
+  text-decoration-color: #a3e635;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 8px;
+}
