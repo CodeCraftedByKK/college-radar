@@ -1,17 +1,28 @@
 // app/predict/page.tsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import styles from "./predict.module.css";
 import { CATEGORIES, EXAMS, GENDERS, INDIAN_STATES, rankLabel } from "./config";
-import { getCutoffs, USING_SAMPLE_DATA } from "./cutoffs";
+import { fetchAllCutoffs } from "./load-cutoffs";
 import { availableYearsAndRounds, predict } from "./predict-logic";
-import type { Category, Chance, Gender, InstituteType, PredictInput } from "./types";
+import type { Category, Chance, CutoffRow, Gender, InstituteType, PredictInput } from "./types";
 
-const ALL_CUTOFFS = getCutoffs();
 const CHANCES: Chance[] = ["Safe", "Target", "Reach"];
 
 export default function PredictPage() {
+  // ---- cutoffs from Supabase ----
+  const [allCutoffs, setAllCutoffs] = useState<CutoffRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    fetchAllCutoffs()
+      .then(setAllCutoffs)
+      .catch((e) => setLoadError(e.message ?? "Could not load cutoffs."))
+      .finally(() => setLoading(false));
+  }, []);
+
   // ---- form state ----
   const [examKey, setExamKey] = useState(EXAMS[0].id);
   const [counsellingId, setCounsellingId] = useState(EXAMS[0].counsellings[0].id);
@@ -35,7 +46,7 @@ export default function PredictPage() {
   const counselling = exam.counsellings.find((c) => c.id === counsellingId)!;
   const data = counselling.data;
   const examId = data?.exam ?? "jee-main";
-  const { years, rounds } = useMemo(() => availableYearsAndRounds(ALL_CUTOFFS, examId), [examId]);
+  const { years, rounds } = useMemo(() => availableYearsAndRounds(allCutoffs, examId), [allCutoffs, examId]);
   const activeYear = !data ? undefined : year && years.includes(year) ? year : years[0];
   const roundOptions = activeYear ? rounds(activeYear) : [];
   const activeRound = round && roundOptions.includes(round) ? round : roundOptions[roundOptions.length - 1];
@@ -82,7 +93,7 @@ export default function PredictPage() {
     });
   }
 
-  const results = useMemo(() => (submitted ? predict(ALL_CUTOFFS, submitted) : []), [submitted]);
+  const results = useMemo(() => (submitted ? predict(allCutoffs, submitted) : []), [allCutoffs, submitted]);
 
   const branches = useMemo(() => [...new Set(results.map((r) => r.row.branch))].sort(), [results]);
   const states = useMemo(() => [...new Set(results.map((r) => r.row.state))].sort(), [results]);
@@ -103,11 +114,8 @@ export default function PredictPage() {
       <header className={styles.head}>
         <h1>Predict my college</h1>
         <p>Enter your rank and see which colleges and branches are Safe, Target or Reach for you.</p>
-        {USING_SAMPLE_DATA && (
-          <p className={styles.sampleBanner}>
-            Showing sample data with placeholder ranks. These are not real cutoffs.
-          </p>
-        )}
+        {loading && <p className={styles.hint}>Loading cutoffs…</p>}
+        {loadError && <p className={styles.error}>{loadError}</p>}
       </header>
 
       <div className={styles.layout}>
@@ -186,7 +194,7 @@ export default function PredictPage() {
           )}
 
           {error && <p className={styles.error}>{error}</p>}
-          <button type="submit" className={styles.primary} disabled={!data}>
+          <button type="submit" className={styles.primary} disabled={!data || loading}>
             {data ? "Predict my college" : "Coming soon"}
           </button>
         </form>

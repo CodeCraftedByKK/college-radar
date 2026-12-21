@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 export function LogoMark() {
   return (
@@ -19,17 +20,28 @@ export function LogoMark() {
 const LINKS = [
   { href: "/", label: "Home" },
   { href: "/predict", label: "Predict" },
-  { href: "/#map", label: "Colleges" },
-  { href: "/#map", label: "Map" },
-  { href: "/#how-it-works", label: "Cutoffs" },
-  { href: "/#trust", label: "Exams" },
-  { href: "/#how-it-works", label: "Resources" },
+  // { href: "/#map", label: "Colleges" },
+  { href: "/map", label: "Map" },
+  // { href: "/#how-it-works", label: "Cutoffs" },
+  // { href: "/#trust", label: "Exams" },
+  // { href: "/#how-it-works", label: "Resources" },
 ];
 
 export default function Header() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  // undefined = still checking, null = logged out
+  const [email, setEmail] = useState<string | null | undefined>(undefined);
+
+  // Keep the header in step with sign in / sign out
+  useEffect(() => {
+    const supabase = createClient();
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setEmail(session ? session.user.email ?? "" : null);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   // Navbar shadow on scroll
   useEffect(() => {
@@ -68,8 +80,17 @@ export default function Header() {
           </div>
 
           <div className="nav-actions">
-            <Link href="/login" className="btn btn-outline">Sign in</Link>
-            <Link href="/signup" className="btn btn-dark">Sign up</Link>
+            {email === null && (
+              <>
+                <Link href="/login" className="btn btn-outline">Sign in</Link>
+                <Link href="/signup" className="btn btn-dark">Sign up</Link>
+              </>
+            )}
+            {typeof email === "string" && (
+              <Link href="/profile" className="profile-icon" aria-label="My profile" title={email}>
+                {email.charAt(0).toUpperCase() || "U"}
+              </Link>
+            )}
           </div>
 
           <button
@@ -99,8 +120,15 @@ export default function Header() {
       >
         <nav className="mobile-nav-links">{navLinks}</nav>
         <div className="mobile-nav-actions">
-          <Link href="/login" className="btn btn-outline">Sign in</Link>
-          <Link href="/signup" className="btn btn-dark">Sign up</Link>
+          {email === null && (
+            <>
+              <Link href="/login" className="btn btn-outline">Sign in</Link>
+              <Link href="/signup" className="btn btn-dark">Sign up</Link>
+            </>
+          )}
+          {typeof email === "string" && (
+            <Link href="/profile" className="btn btn-dark">My profile</Link>
+          )}
         </div>
       </div>
     </>

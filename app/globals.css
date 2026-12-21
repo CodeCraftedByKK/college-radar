@@ -1348,3 +1348,16 @@ h3 {
   text-decoration-thickness: 3px;
   text-underline-offset: 8px;
 }
+
+.profile-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0d0e10;
+  color: #a3e635;
+  font-weight: 700;
+  text-decoration: none;
+}
